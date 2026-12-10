@@ -19,8 +19,8 @@ const CONFIG = path.join(DATA, 'reglages.json');
 const INDEX = path.join(DATA, 'index-photos.json');
 
 const defaults = DEMO
-  ? { name: 'Papa', photosDir: path.join(DATA, 'Photos'), backupDir: path.join(DATA, 'Disque externe'), lastBackup: null }
-  : { name: 'Papa', photosDir: process.env.ATELIER_PHOTOS || path.join(os.homedir(), 'Pictures'), backupDir: '', lastBackup: null };
+  ? { photosDir: path.join(DATA, 'Photos'), backupDir: path.join(DATA, 'Disque externe'), lastBackup: null }
+  : { photosDir: process.env.ATELIER_PHOTOS || path.join(os.homedir(), 'Pictures'), backupDir: '', lastBackup: null };
 
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 const writeJson = (file, value) => { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(file, JSON.stringify(value, null, 1)); };
@@ -130,12 +130,7 @@ const api = {
   'GET /api/home': async (q) => {
     if (!index) { index = readJson(INDEX, null); buildIndex(); }
     const disk = windows.drives().find((d) => path.resolve(config.photosDir).toUpperCase().startsWith(d.root));
-    return { ...config, version: require('./package.json').version, demo: DEMO, indexing, photoCount: Object.keys(index || {}).length, disk, memory: memory(q.get('skip')), cards: cards() };
-  },
-  'POST /api/settings': async (_, body) => {
-    if (typeof body.name === 'string') config.name = body.name.trim().slice(0, 40) || 'Papa';
-    saveConfig();
-    return config;
+    return { ...config, name: 'Toto', version: require('./package.json').version, demo: DEMO, indexing, photoCount: Object.keys(index || {}).length, disk, memory: memory(q.get('skip')), cards: cards() };
   },
   'POST /api/pick': async (_, body) => {
     const folder = (DEMO && arg('pick')) || await windows.pickFolder(config.photosDir);

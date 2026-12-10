@@ -62,7 +62,7 @@ for (const [folder, megas] of [['Anciennes photos', 42], ['Vidéos', 23], ['Logi
   fs.truncateSync(file, megas * 1024 * 1024);
 }
 fs.mkdirSync(path.join(data, 'cadeau'), { recursive: true });
-fs.writeFileSync(path.join(data, 'cadeau', 'mot.json'), JSON.stringify({ message: 'Joyeux Noël Papa !\nVoici un atelier rien que pour tes photos.\n(Ceci est un exemple de message.)', de: 'De ta part' }));
+fs.writeFileSync(path.join(data, 'cadeau', 'mot.json'), JSON.stringify({ message: 'Joyeux Noël Toto !\nVoici un atelier rien que pour tes photos.\n(Ceci est un exemple de message.)', de: 'De ta part' }));
 fs.copyFileSync(path.join(models, 'scene4-nette.jpg'), path.join(data, 'cadeau', 'photo.jpg'));
 fs.rmSync(models, { recursive: true, force: true });
 console.log('Démonstration prête.');

@@ -568,7 +568,7 @@ function giftEditor(draft) {
   }
   const save = () => api('/api/gift', { message: message.value, de: from.value });
   refresh();
-  return card(el('h2', {}, 'Le mot de bienvenue'),
+  return card(
     el('p', { class: 'dim' }, 'Il s’affiche une fois, au prochain lancement. Il reste uniquement sur ce PC.'),
     message,
     el('div', { class: 'actions' }, from),
@@ -656,19 +656,22 @@ async function storagePage(me, refresh) {
 // ---------------------------------------------------------------- Réglages
 async function settingsPage(me) {
   const d = await api('/api/home');
+  if (me !== visit) return;
+  render('Réglages', (d.demo ? 'Mode démonstration. ' : '') + `Version ${d.version}`,
+    card(el('h2', {}, 'Dossier des photos'), el('div', { class: 'line' }, el('div', {}, d.photosDir),
+      button('Changer', async () => { await api('/api/pick', { setting: 'photosDir' }); sorting = null; go('settings'); }))));
+}
+
+// Page cachée, absente du menu : Ctrl+Maj+M.
+async function giftPage(me) {
   const { draft } = await api('/api/gift');
   if (me !== visit) return;
-  const input = el('input', { type: 'text', value: d.name, maxlength: 40, 'aria-label': 'Prénom affiché' });
-  render('Réglages', (d.demo ? 'Mode démonstration. ' : '') + `Version ${d.version}`,
-    card(el('h2', {}, 'Comment je t’appelle ?'), el('div', { class: 'actions' }, input,
-      button('Enregistrer', async () => { await api('/api/settings', { name: input.value }); toast('C’est noté.'); }, 'primary'))),
-    card(el('h2', {}, 'Dossier des photos'), el('div', { class: 'line' }, el('div', {}, d.photosDir),
-      button('Changer', async () => { await api('/api/pick', { setting: 'photosDir' }); sorting = null; go('settings'); }))),
-    giftEditor(draft));
+  render('Le mot de bienvenue', 'Écran caché : il n’apparaît dans aucun menu.', giftEditor(draft),
+    el('div', { class: 'actions' }, button('Fermer', () => go('home'))));
 }
 
 // ---------------------------------------------------------------- Menu
-const PAGES = { home, favorites: favoritesPage, import: importPage, card: cardPage, sort: sortPage, backup: backupPage, storage: storagePage, settings: settingsPage };
+const PAGES = { home, favorites: favoritesPage, import: importPage, card: cardPage, sort: sortPage, backup: backupPage, storage: storagePage, settings: settingsPage, gift: giftPage };
 const MENU = [['photos', 'Mes photos', 'import'], ['favorites', 'Mes coups de cœur', 'favorites'], ['storage', 'Espace de stockage', 'storage'], ['settings', 'Réglages', 'settings']];
 
 function go(name) {
@@ -689,7 +692,10 @@ for (const [id, label, target] of MENU) {
   $('menu').append(el('button', { type: 'button', 'data-page': id, title: label, class: id === 'settings' ? 'bottom' : '', onclick: () => go(target) }, icon(id), el('span', {}, label)));
 }
 if (innerWidth < 760) document.body.classList.add('mini');
-document.addEventListener('keydown', (e) => keys?.(e));
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); return go('gift'); }
+  keys?.(e);
+});
 setInterval(() => api('/api/ping', {}).catch(() => {}), 20000);
 go('home');
 guard(async () => {

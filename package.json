@@ -1,7 +1,7 @@
 {
   "name": "atelier",
   "productName": "Atelier",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "L'atelier : importer, trier et sauvegarder ses photos",
   "author": "L'atelier",
   "main": "main.js",
