@@ -17,7 +17,7 @@ button:disabled { opacity: .5; }
 svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 #menu { width: 210px; flex: none; background: var(--side); border-right: 1px solid #000; display: flex; flex-direction: column; }
-#menu button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: transparent; text-align: left; white-space: nowrap; overflow: hidden; }
+#menu button { flex: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: transparent; text-align: left; white-space: nowrap; overflow: hidden; }
 #menu button:hover { background: var(--card); }
 #menu button[aria-current] { background: var(--control); border-left-color: var(--amber); }
 .top { display: flex; border-bottom: 1px solid #000; margin-bottom: 6px; }
@@ -143,3 +143,32 @@ input[type="text"] { font: inherit; color: inherit; background: var(--side); bor
   .arrow { justify-self: center; transform: rotate(90deg); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+#menu #activity { margin-top: auto; color: var(--amber); font-size: 13px; padding: 0 14px; white-space: normal; text-align: left; }
+#menu #activity:not([hidden]) + .bottom { margin-top: 0; }
+body.mini #menu #activity { display: none; }
+input[type="search"], input[type="date"], select { font: inherit; color: inherit; background: var(--side); border: 1px solid #565656; border-radius: 3px; padding: 5px 10px; min-height: 32px; user-select: text; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.filters input[type="search"] { flex: 1; min-width: 220px; }
+.filters select { max-width: 240px; }
+.gallery figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.years { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.years button[aria-pressed="true"] { border-color: var(--amber); background: var(--hover); font-weight: 600; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+.month { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+.month h2::first-letter { text-transform: uppercase; }
+.month .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; }
+.month .grid > * { display: grid; place-items: center; min-height: 25px; padding: 0; }
+.month .grid button { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); font-weight: 600; }
+.month .grid button:hover { filter: brightness(1.15); }
+.weekday { color: var(--dim); }
+.double { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 14px; align-items: start; }
+.double > img { width: 140px; height: 100px; object-fit: contain; background: var(--side); }
+.copy { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 3px 0; overflow-wrap: anywhere; }
+.naming { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.naming input { flex: 0 1 360px; }
+.toggle { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0 0; }
+.toggle > span { display: flex; flex-direction: column; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--amber); }
+input[type="checkbox"] { width: 17px; height: 17px; margin-top: 2px; }
+#viewer .commands div div { display: flex; flex-wrap: wrap; gap: 8px; }

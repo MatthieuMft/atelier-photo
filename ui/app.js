@@ -25,6 +25,10 @@ const ICONS = {
   photos: 'M4 6h4l2-2h4l2 2h4v14H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
   settings: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
   folder: 'M3 6h6l2 2h10v11H3z',
+  search: 'M10.5 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.500 15.500L20 20',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  duplicates: 'M8 8h12v12H8zM4 16V4h12',
+  adobe: 'M5 4v8M5 16v4M12 4v3M12 11v9M19 4v10M19 18v2M3 14h4M10 9h4M17 16h4',
   file: 'M6 3h9l4 4v14H6zM15 3v4h4',
 };
 
@@ -198,17 +202,20 @@ async function cardPage(me) {
   const plan = await api('/api/import/plan', { card: source });
   if (me !== visit) return;
   const title = plan.count ? `${plan.photos} photos à copier depuis la carte` : 'Tout est déjà sur l’ordinateur';
+  const names = plan.days.map((day) => el('input', { type: 'text', maxlength: 60, value: day.name, 'data-date': day.date, placeholder: 'Facultatif : Noël, Bretagne…', 'aria-label': 'Nom des photos du ' + longDate(day.date + 'T12:00') }));
+  const naming = plan.days.length ? card(el('h2', {}, 'C’est quoi, ces photos ?'),
+    plan.days.map((day, i) => el('label', { class: 'naming' }, el('span', {}, longDate(day.date + 'T12:00'), el('span', { class: 'small dim' }, ' · ' + plural(day.photos, 'photo'))), names[i]))) : null;
   renderStep('card', title, plan.count ? 'Toutes les nouvelles photos sont copiées et rangées par date. La carte n’est pas modifiée.' : 'Il n’y a rien de nouveau sur la carte.',
-    [flow(['import', 'Carte SD', source], ['computer', 'Ton ordinateur', d.photosDir]), thumbs(plan.samples),
+    [flow(['import', 'Carte SD', source], ['computer', 'Ton ordinateur', d.photosDir]), naming, thumbs(plan.samples),
       plan.photos > plan.samples.length ? el('p', { class: 'dim small' }, `et ${plan.photos - plan.samples.length} autres.`) : null],
     [back, manual],
-    plan.count ? [button(`Copier sur l’ordinateur (${size(plan.bytes)})`, () => runImport(me, source), 'primary')]
+    plan.count ? [button(`Copier sur l’ordinateur (${size(plan.bytes)})`, () => runImport(me, source, Object.fromEntries(names.map((n) => [n.dataset.date, n.value]))), 'primary')]
       : [button('Suivant : sauvegarder', () => go('backup'), 'primary')]);
 }
 
-async function runImport(me, source) {
+async function runImport(me, source, names) {
   const p = progress();
-  const { job } = await api('/api/import/run', { card: source });
+  const { job } = await api('/api/import/run', { card: source, names });
   renderStep('card', 'Copie en cours', 'Ne retire pas la carte.', [p.node]);
   const result = await follow(job, p.update);
   startSorting(result.folders);
@@ -408,6 +415,13 @@ async function backupPage(me) {
   const chosen = sorting?.folders[0] || '';
   const d = await api('/api/backup?folder=' + encodeURIComponent(chosen));
   if (me !== visit) return;
+  if (d.running) {
+    const p = progress();
+    renderStep('backup', 'Sauvegarde en cours', 'Elle a démarré toute seule. Ne débranche pas le disque externe.', [p.node], [back]);
+    await follow(d.running, (job) => { if (me === visit) p.update(job); });
+    if (me === visit) go('backup');
+    return;
+  }
   const change = button(d.backupDir ? 'Changer…' : 'Choisir…', async () => { await api('/api/pick', { setting: 'backupDir' }); go('backup'); });
   const picture = flow(
     d.outside ? ['folder', 'Le dossier choisi', d.source] : ['computer', 'Tes photos', d.source],
@@ -430,7 +444,8 @@ async function backupPage(me) {
   }
   renderStep('backup', title, 'Une deuxième copie de tes photos, au cas où l’ordinateur tombe en panne.',
     [picture, el('p', { class: 'dim small' }, d.lastBackup && !d.outside ? `Dernière sauvegarde : ${longDate(d.lastBackup)}.` : d.outside ? 'Seul ce dossier sera copié.' : 'Aucune sauvegarde faite pour l’instant.',
-      ' Rien n’est effacé. Un catalogue Lightroom rangé hors du dossier des photos n’est pas inclus.')],
+      d.outside ? ' Rien n’est effacé.' : ' Les réglages Lightroom et Photoshop sont copiés en même temps. Aucune photo n’est effacée.'),
+      d.locked.length ? el('p', { class: 'bad' }, 'Lightroom est ouvert : ferme-le pour que son catalogue soit sauvegardé.') : null],
     [back], right);
 }
 
@@ -470,7 +485,10 @@ function openViewer({ files, start = 0, controls = () => [], onKey, onClose, sli
 
   const refresh = () => {
     count.textContent = `${index + 1} sur ${files.length}`;
-    extra.replaceChildren(...controls(index));
+    extra.replaceChildren(...controls(index), ...(slideshow ? [] : [
+      button('Retoucher dans Photoshop', () => retouch(files[index])),
+      button('Voir le dossier', () => api('/api/open', { path: folderOf(files[index]) })),
+    ]));
   };
   const show = (i) => {
     index = (i + files.length) % files.length;
@@ -536,7 +554,8 @@ async function favoritesPage(me) {
     el('div', { class: 'actions top-actions' }, button('Lancer le diaporama', () => openViewer({ files, slideshow: true }), 'primary')),
     el('div', { class: 'gallery' }, files.map((file, i) => el('figure', {},
       el('button', { type: 'button', class: 'pic', title: 'Voir en grand', onclick: () => openViewer({ files, start: i }) },
-        el('img', { src: photoUrl(file), alt: file.split('\\').pop(), loading: 'lazy' })),
+        el('img', { src: thumbUrl(file), alt: file.split('\\').pop(), loading: 'lazy' })),
+      button('Retoucher', () => retouch(file)),
       button('Retirer', async () => { await setFavorite(file, false); go('favorites'); })))));
 }
 
@@ -655,11 +674,22 @@ async function storagePage(me, refresh) {
 
 // ---------------------------------------------------------------- Réglages
 async function settingsPage(me) {
-  const d = await api('/api/home');
+  const d = await api('/api/config');
   if (me !== visit) return;
+  const toggle = (key, label, hint) => el('label', { class: 'toggle' },
+    el('input', { type: 'checkbox', checked: d[key] && 'checked', onchange: guard((e) => api('/api/settings', { [key]: e.target.checked })) }),
+    el('span', {}, label, el('span', { class: 'small dim' }, hint)));
+  const pick = (setting) => async () => { await api('/api/pick', { setting }); sorting = null; go('settings'); };
   render('Réglages', (d.demo ? 'Mode démonstration. ' : '') + `Version ${d.version}`,
-    card(el('h2', {}, 'Dossier des photos'), el('div', { class: 'line' }, el('div', {}, d.photosDir),
-      button('Changer', async () => { await api('/api/pick', { setting: 'photosDir' }); sorting = null; go('settings'); }))));
+    card(el('h2', {}, 'Dossier des photos'), el('div', { class: 'line' }, el('div', {}, d.photosDir), button('Changer', pick('photosDir')))),
+    card(el('h2', {}, 'Autres dossiers de photos'),
+      el('p', { class: 'dim small' }, 'Par exemple de vieilles photos sur un autre disque : la recherche, le calendrier et les doublons les incluront.'),
+      d.extraDirs.map((dir) => el('div', { class: 'line' }, el('div', {}, dir), button('Retirer', async () => { await api('/api/settings', { removeDir: dir }); go('settings'); }))),
+      el('div', { class: 'actions' }, button('Ajouter un dossier…', pick('extraDir')))),
+    card(el('h2', {}, 'Sauvegarde'),
+      el('div', { class: 'line' }, el('div', {}, d.backupDir || 'Pas encore de disque choisi'), button(d.backupDir ? 'Changer' : 'Choisir', pick('backupDir'))),
+      toggle('autoBackup', 'Sauvegarder tout seul quand le disque est branché', 'Sinon, L’atelier le propose.'),
+      d.app ? toggle('background', 'Rester actif près de l’horloge', 'L’atelier démarre avec Windows et sauvegarde même quand sa fenêtre est fermée.') : null));
 }
 
 // Page cachée, absente du menu : Ctrl+Maj+M.
@@ -671,8 +701,9 @@ async function giftPage(me) {
 }
 
 // ---------------------------------------------------------------- Menu
-const PAGES = { home, favorites: favoritesPage, import: importPage, card: cardPage, sort: sortPage, backup: backupPage, storage: storagePage, settings: settingsPage, gift: giftPage };
-const MENU = [['photos', 'Mes photos', 'import'], ['favorites', 'Mes coups de cœur', 'favorites'], ['storage', 'Espace de stockage', 'storage'], ['settings', 'Réglages', 'settings']];
+const PAGES = { home, favorites: favoritesPage, import: importPage, card: cardPage, sort: sortPage, backup: backupPage, storage: storagePage, settings: settingsPage, gift: giftPage, search: searchPage, calendar: calendarPage, duplicates: duplicatesPage, adobe: adobePage };
+const MENU = [['photos', 'Mes photos', 'import'], ['search', 'Rechercher', 'search'], ['calendar', 'Calendrier', 'calendar'], ['favorites', 'Mes coups de cœur', 'favorites'],
+  ['duplicates', 'Doublons', 'duplicates'], ['adobe', 'Lightroom, Photoshop', 'adobe'], ['storage', 'Espace de stockage', 'storage'], ['settings', 'Réglages', 'settings']];
 
 function go(name) {
   closeViewer?.();
@@ -689,14 +720,30 @@ $('burger').addEventListener('click', () => document.body.classList.toggle('mini
 $('brand').append(icon('home'), el('span', {}, 'L’atelier'));
 $('brand').addEventListener('click', () => go('home'));
 for (const [id, label, target] of MENU) {
-  $('menu').append(el('button', { type: 'button', 'data-page': id, title: label, class: id === 'settings' ? 'bottom' : '', onclick: () => go(target) }, icon(id), el('span', {}, label)));
+  $('menu').append(el('button', { type: 'button', 'data-page': id, title: label, class: id === 'settings' ? 'bottom' : '', onclick: () => { if (id === 'calendar') calendarDay = ''; go(target); } }, icon(id), el('span', {}, label)));
 }
+// Ce qui se passe en arrière-plan, juste au-dessus des Réglages.
+const activity = el('button', { type: 'button', id: 'activity', hidden: 'hidden', onclick: () => go('backup') });
+$('menu').querySelector('.bottom').before(activity);
+let reported = 0;
+async function watchStatus() {
+  const s = await api('/api/status').catch(() => null);
+  if (!s) return;
+  const running = s.auto?.running;
+  activity.hidden = !running && !s.proposal;
+  activity.textContent = running ? `Sauvegarde… ${s.auto.total ? `${s.auto.done} sur ${s.auto.total}` : ''}` : s.proposal ? 'Disque branché : sauvegarder' : '';
+  if (s.auto && !running && s.auto.at > reported) {
+    reported = s.auto.at;
+    if (s.auto.error) toast('Sauvegarde automatique interrompue : ' + s.auto.error);
+    else if (s.auto.count) toast(`Sauvegarde automatique terminée : ${plural(s.auto.count, 'fichier')}.${s.auto.locked.length ? ' Ferme Lightroom pour copier son catalogue.' : ''}`);
+  }
+}
+setInterval(watchStatus, 3000);
 if (innerWidth < 760) document.body.classList.add('mini');
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); return go('gift'); }
   keys?.(e);
 });
-setInterval(() => api('/api/ping', {}).catch(() => {}), 20000);
 go('home');
 guard(async () => {
   const { gift, seen } = await api('/api/gift');
